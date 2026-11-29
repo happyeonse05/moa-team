@@ -117,3 +117,15 @@ test('invalid feed shapes are rejected before producing a partial result', () =>
   assert.throws(() => reconcileNoticeFeed({}, []), /current must be an array/);
   assert.throws(() => reconcileNoticeFeed([], [{ title: 'no id' }]), /non-empty string id/);
 });
+
+
+test('default lifecycle dates follow Korea time across midnight regardless of runtime timezone', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-29T15:00:00.000Z') });
+  const notice = verified({ deadline: '2026-11-29' });
+  const checkedToday = verified({
+    source: { ...verified({}).source, checkedAt: '2026-11-30' }
+  });
+
+  assert.equal(noticeLifecycleStatus(notice), 'closed');
+  assert.equal(hasVerifiedSource(checkedToday), true);
+});
