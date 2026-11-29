@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareOpportunities } from '../opportunities/comparison.mjs';
+import { compareOpportunities, compareOpportunityMatrix } from './comparison.mjs';
 
 const today = '2026-11-29';
 const verifiedSource = {
@@ -137,3 +137,56 @@ test('invalid dates, duplicate ids, and malformed lists are rejected', () => {
   assert.throws(() => compareOpportunities([opportunity(), opportunity()], {}, { today }), /ids must be unique/);
   assert.throws(() => compareOpportunities([{ name: 'missing id' }], {}, { today }), /non-empty string id/);
 });
+
+
+test('comparison matrix shows each opportunity side by side without scoring missing criteria as unmet', () => {
+  const complete = opportunity({
+    id: 'matrix-complete',
+    criteria: ['대학생', '지역 거주'],
+    criterionTypes: ['required', 'preferred']
+  });
+  const review = opportunity({
+    id: 'matrix-review',
+    criteria: ['대학생', '지역 거주'],
+    criterionTypes: ['required', 'preferred']
+  });
+  const noCriteria = opportunity({
+    id: 'matrix-no-criteria',
+    criteria: [],
+    criterionTypes: []
+  });
+  const matrix = compareOpportunityMatrix([review, noCriteria, complete], {
+    'matrix-review': { criteriaStatus: ['met', 'needs-check'] },
+    'matrix-complete': { criteriaStatus: ['met', 'met'], checked: ['enrollment', 'application'] }
+  }, { today });
+
+  assert.deepEqual(matrix.columns.map(column => column.id), ['matrix-complete', 'matrix-review', 'matrix-no-criteria']);
+  assert.equal(matrix.columns.find(column => column.id === 'matrix-no-criteria').decision, 'needs-check');
+  const required = matrix.criteria.find(row => row.type === 'required' && row.label === '대학생');
+  const preferred = matrix.criteria.find(row => row.type === 'preferred' && row.label === '지역 거주');
+  const missing = matrix.criteria.find(row => row.kind === 'missing-data');
+
+  assert.deepEqual(required.cells['matrix-complete'], ['met']);
+  assert.deepEqual(required.cells['matrix-review'], ['met']);
+  assert.equal(Object.hasOwn(required.cells, 'matrix-no-criteria'), false);
+  assert.deepEqual(preferred.cells['matrix-complete'], ['met']);
+  assert.deepEqual(preferred.cells['matrix-review'], ['needs-check']);
+  assert.equal(Object.hasOwn(preferred.cells, 'matrix-no-criteria'), false);
+  assert.deepEqual(missing.cells['matrix-no-criteria'], ['needs-check']);
+});
+
+test('comparison matrix keeps unverified source and unmatched eligibility visible', () => {
+  const unverified = opportunity({
+    id: 'matrix-unverified',
+    source: { ...verifiedSource, verified: false },
+    criteria: ['대학생', ''],
+    criterionTypes: ['required', 'required', 'preferred']
+  });
+  const matrix = compareOpportunityMatrix([unverified], {}, { today });
+
+  assert.equal(matrix.columns[0].decision, 'needs-verification');
+  assert.equal(matrix.columns[0].source.verified, false);
+  assert.ok(matrix.criteria.some(row => row.type === 'unknown' && row.label === '이름 없는 자격 조건' && row.cells['matrix-unverified'][0] === 'needs-check'));
+  assert.ok(matrix.criteria.some(row => row.type === 'unknown' && row.label === '자격 조건 없이 유형만 지정됨' && row.cells['matrix-unverified'][0] === 'needs-check'));
+});
+
