@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { evaluateCuratedOfficialSource, evaluateOfficialSource } from '../notices/source-policy.mjs';
+import {
+  DEFAULT_SOURCE_CHECK_MAX_AGE_DAYS,
+  evaluateCuratedOfficialSource,
+  evaluateOfficialSource
+} from '../notices/source-policy.mjs';
 
 const allowlist = ['grants.example.go.kr'];
 const validSource = overrides => ({
@@ -24,8 +28,50 @@ test('exact allowlisted HTTPS hostname is eligible for review without claiming p
     sourceUrl: 'https://grants.example.go.kr/program/2026?notice=42',
     publisherVerified: false
   });
+  assert.equal(DEFAULT_SOURCE_CHECK_MAX_AGE_DAYS, 30);
   assert.equal(source.url.endsWith('#apply'), true);
   assert.equal(source.verified, true);
+});
+
+test('old source checks need re-verification and the maximum age can be configured', () => {
+  const stale = evaluateOfficialSource(validSource({ checkedAt: '2026-10-30' }), {
+    allowedHosts: allowlist,
+    today: '2026-11-30'
+  });
+  assert.deepEqual(stale, {
+    status: 'needs-verification',
+    reason: 'check-date-stale',
+    hostname: 'grants.example.go.kr',
+    checkedAt: '2026-10-30',
+    checkAgeDays: 31,
+    maxCheckAgeDays: 30
+  });
+
+  const boundary = evaluateOfficialSource(validSource({ checkedAt: '2026-10-31' }), {
+    allowedHosts: allowlist,
+    today: '2026-11-30'
+  });
+  assert.equal(boundary.status, 'host-allowlisted');
+
+  const extended = evaluateOfficialSource(validSource({ checkedAt: '2026-10-30' }), {
+    allowedHosts: allowlist,
+    today: '2026-11-30',
+    maxCheckAgeDays: 31
+  });
+  assert.equal(extended.status, 'host-allowlisted');
+});
+
+test('invalid source-check freshness configuration fails loudly', () => {
+  for (const maxCheckAgeDays of [-1, 1.5, 366, '30']) {
+    assert.throws(
+      () => evaluateOfficialSource(validSource(), {
+        allowedHosts: allowlist,
+        today: '2026-11-30',
+        maxCheckAgeDays
+      }),
+      /maxCheckAgeDays must be an integer from 0 to 365/
+    );
+  }
 });
 
 test('missing, empty, or unmatched allowlists never accept a source', () => {
@@ -96,7 +142,6 @@ test('invalid allowlist configuration fails loudly instead of broadening trust',
     /valid YYYY-MM-DD/
   );
 });
-
 
 test('curated policy uses repository hosts instead of caller-supplied hosts', () => {
   const accepted = evaluateCuratedOfficialSource(validSource({
