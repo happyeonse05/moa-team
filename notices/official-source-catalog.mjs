@@ -73,6 +73,8 @@ export const CURATED_OFFICIAL_HOSTS = Object.freeze(
   [...new Set(CURATED_OFFICIAL_PORTALS.flatMap(portal => portal.hostnames))].sort()
 );
 
+const EMPTY_PORTALS = Object.freeze([]);
+
 /**
  * Look up an exact portal hostname. This is a source directory only: it does
  * not verify an individual notice, its publisher, current status, or contents.
@@ -84,4 +86,17 @@ export function findCuratedOfficialPortal(hostname) {
   return CURATED_OFFICIAL_PORTALS.find(portal =>
     portal.hostnames.includes(normalized)
   ) ?? null;
+}
+
+/**
+ * Return a read-only list of curated source portals for a discovery category.
+ * A category match is only a directory filter, not notice verification.
+ */
+export function findCuratedOfficialPortalsByCategory(category) {
+  if (typeof category !== 'string') return EMPTY_PORTALS;
+  const normalized = category.trim().toLowerCase();
+  if (!normalized) return EMPTY_PORTALS;
+  return Object.freeze(CURATED_OFFICIAL_PORTALS.filter(portal =>
+    portal.categories.includes(normalized)
+  ));
 }
