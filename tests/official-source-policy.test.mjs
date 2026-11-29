@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { evaluateOfficialSource } from '../notices/source-policy.mjs';
+import { evaluateCuratedOfficialSource, evaluateOfficialSource } from '../notices/source-policy.mjs';
 
 const allowlist = ['grants.example.go.kr'];
 const validSource = overrides => ({
@@ -95,4 +95,25 @@ test('invalid allowlist configuration fails loudly instead of broadening trust',
     () => evaluateOfficialSource(validSource(), { allowedHosts: allowlist, today: 'tomorrow' }),
     /valid YYYY-MM-DD/
   );
+});
+
+
+test('curated policy uses repository hosts instead of caller-supplied hosts', () => {
+  const accepted = evaluateCuratedOfficialSource(validSource({
+    url: 'https://www.kosaf.go.kr/ko/scholarnf.do?pg=scholarship05_12_07p'
+  }), {
+    allowedHosts: ['attacker.example'],
+    today: '2026-11-30'
+  });
+  assert.equal(accepted.status, 'host-allowlisted');
+  assert.equal(accepted.hostname, 'www.kosaf.go.kr');
+
+  const rejected = evaluateCuratedOfficialSource(validSource({
+    url: 'https://attacker.example/notice/1'
+  }), {
+    allowedHosts: ['attacker.example'],
+    today: '2026-11-30'
+  });
+  assert.equal(rejected.status, 'needs-verification');
+  assert.equal(rejected.reason, 'host-not-allowlisted');
 });
