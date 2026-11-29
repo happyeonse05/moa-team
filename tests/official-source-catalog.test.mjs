@@ -17,18 +17,41 @@ test('catalogued portals point to HTTPS references on an explicitly listed exact
   }
 });
 
-test('catalog lists confirmed scholarship, youth policy, startup and small-business portals only', () => {
+test('catalog covers scholarship, youth policy, startup support, contests and external activities', () => {
   assert.deepEqual(
     CURATED_OFFICIAL_PORTALS.map(portal => portal.id),
     [
       'kosaf-scholarships',
       'youthcenter-policy-search',
       'k-startup-notices',
-      'bizinfo-support'
+      'bizinfo-support',
+      'gangwon-external-activities',
+      'daejeon-contests'
     ]
   );
-  assert.equal(CURATED_OFFICIAL_PORTALS.some(portal => portal.categories.includes('contest')), false);
-  assert.equal(CURATED_OFFICIAL_PORTALS.some(portal => portal.categories.includes('external-activity')), false);
+
+  assert.deepEqual(
+    CURATED_OFFICIAL_PORTALS
+      .filter(portal => portal.categories.includes('contest'))
+      .map(portal => portal.id),
+    ['gangwon-external-activities', 'daejeon-contests']
+  );
+  assert.deepEqual(
+    CURATED_OFFICIAL_PORTALS
+      .filter(portal => portal.categories.includes('external-activity'))
+      .map(portal => portal.id),
+    ['gangwon-external-activities']
+  );
+});
+
+test('new public activity portals resolve to their reviewed exact hosts', () => {
+  const gangwon = findCuratedOfficialPortal('JOB.GWD.GO.KR.');
+  assert.equal(gangwon.id, 'gangwon-external-activities');
+  assert.equal(gangwon.referenceUrl, 'https://job.gwd.go.kr/gwjob/community/intrnActvt');
+
+  const daejeon = findCuratedOfficialPortal('www.daejeon.go.kr');
+  assert.equal(daejeon.id, 'daejeon-contests');
+  assert.equal(daejeon.referenceUrl, 'https://www.daejeon.go.kr/online/recruitmentNoticeList.do');
 });
 
 test('host lookup is exact, case-insensitive and trailing-dot tolerant', () => {
@@ -52,8 +75,10 @@ test('catalog and nested arrays are immutable', () => {
 });
 
 test('catalog lookup never claims an individual publisher or notice is verified', () => {
-  const portal = findCuratedOfficialPortal('www.youthcenter.go.kr');
-  assert.equal(portal.role, 'official-aggregator');
-  assert.equal(Object.hasOwn(portal, 'publisherVerified'), false);
-  assert.equal(Object.hasOwn(portal, 'noticeVerified'), false);
+  for (const hostname of ['www.youthcenter.go.kr', 'job.gwd.go.kr', 'www.daejeon.go.kr']) {
+    const portal = findCuratedOfficialPortal(hostname);
+    assert.equal(portal.role, 'official-aggregator');
+    assert.equal(Object.hasOwn(portal, 'publisherVerified'), false);
+    assert.equal(Object.hasOwn(portal, 'noticeVerified'), false);
+  }
 });
