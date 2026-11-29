@@ -168,3 +168,54 @@ export function compareOpportunities(opportunities, statesById = {}, { today = l
 
   return rows.map(({ _index, ...row }) => row);
 }
+
+
+/**
+ * Build a side-by-side view without turning missing data into a negative answer.
+ * Each criterion row keeps its own status per opportunity; absent criteria stay
+ * absent from that cell, while incomplete eligibility is surfaced as a data row.
+ */
+export function compareOpportunityMatrix(opportunities, statesById = {}, { today = localToday() } = {}) {
+  const ranked = compareOpportunities(opportunities, statesById, { today });
+  const rows = new Map();
+
+  function addCell(type, label, id, answer, kind = 'criterion') {
+    const key = type + ':' + label.toLocaleLowerCase('ko-KR');
+    if (!rows.has(key)) rows.set(key, { key, type, label, kind, cells: {} });
+    const row = rows.get(key);
+    if (!row.cells[id]) row.cells[id] = [];
+    row.cells[id].push(answer);
+  }
+
+  for (const notice of opportunities) {
+    const criteria = Array.isArray(notice.criteria) ? notice.criteria : [];
+    const types = Array.isArray(notice.criterionTypes) ? notice.criterionTypes : [];
+    const state = stateFor(statesById, notice.id);
+    const statuses = Array.isArray(state.criteriaStatus) ? state.criteriaStatus : [];
+
+    if (!criteria.length) {
+      addCell('required', '필수 자격 기준 입력 필요', notice.id, 'needs-check', 'missing-data');
+    }
+
+    criteria.forEach((criterion, index) => {
+      const text = criterionText(criterion);
+      const label = text || '이름 없는 자격 조건';
+      const declaredType = types[index];
+      const type = text && (declaredType === 'required' || declaredType === 'preferred') ? declaredType : 'unknown';
+      const answer = CRITERION_STATES.has(statuses[index]) ? statuses[index] : 'needs-check';
+      addCell(type, label, notice.id, answer);
+    });
+
+    for (let index = criteria.length; index < types.length; index++) {
+      addCell('unknown', '자격 조건 없이 유형만 지정됨', notice.id, 'needs-check');
+    }
+  }
+
+  return {
+    columns: ranked.map(({ id, title, decision, source, required, preferred, documents, deadline }) => ({
+      id, title, decision, source, required, preferred, documents, deadline
+    })),
+    criteria: [...rows.values()]
+  };
+}
+
