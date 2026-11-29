@@ -38,6 +38,26 @@ const RAW_PORTALS = [
     referenceUrl: 'https://www.bizinfo.go.kr/web/index.do',
     checkedAt: '2026-11-30',
     note: '중소기업 지원사업 포털입니다. 개별 공고의 시행기관과 원문을 별도로 확인해야 합니다.'
+  },
+  {
+    id: 'gangwon-external-activities',
+    name: '강원일자리정보망 이달의 대외활동',
+    hostnames: ['job.gwd.go.kr'],
+    categories: ['contest', 'external-activity'],
+    role: 'official-aggregator',
+    referenceUrl: 'https://job.gwd.go.kr/gwjob/community/intrnActvt',
+    checkedAt: '2026-11-30',
+    note: '강원특별자치도일자리센터의 대외활동 목록입니다. 전국·지역 개별 모집은 원문 기관과 마감 상태를 별도 확인해야 합니다.'
+  },
+  {
+    id: 'daejeon-contests',
+    name: '대전광역시 공모·설문 홈페이지',
+    hostnames: ['www.daejeon.go.kr'],
+    categories: ['contest'],
+    role: 'official-aggregator',
+    referenceUrl: 'https://www.daejeon.go.kr/online/recruitmentNoticeList.do',
+    checkedAt: '2026-11-30',
+    note: '대전광역시가 운영하는 공모·모집 게시판입니다. 공고별 주최 기관, 신청 기간, 현재 상태를 별도로 확인해야 합니다.'
   }
 ];
 
