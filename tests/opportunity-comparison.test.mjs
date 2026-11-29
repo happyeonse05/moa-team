@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareOpportunities, compareOpportunityMatrix } from './comparison.mjs';
+import { compareOpportunities, compareOpportunityMatrix, koreaDateOnly } from './comparison.mjs';
 
 const today = '2026-11-29';
 const verifiedSource = {
@@ -202,4 +202,18 @@ test('duplicate checklist document ids count only once in comparison readiness',
   }, { today });
 
   assert.deepEqual(result.documents, { prepared: 1, total: 2, missing: ['proof'] });
+});
+
+
+test('implicit comparison dates follow Korea time across midnight regardless of runtime timezone', t => {
+  assert.equal(koreaDateOnly(new Date('2026-11-29T14:59:59.999Z')), '2026-11-29');
+  assert.equal(koreaDateOnly(new Date('2026-11-29T15:00:00.000Z')), '2026-11-30');
+  assert.throws(() => koreaDateOnly(new Date('invalid')), /valid Date/);
+
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-29T15:00:00.000Z') });
+  const notice = opportunity({ id: 'korea-midnight', deadline: '2026-11-29' });
+  const [result] = compareOpportunities([notice], {
+    [notice.id]: { criteriaStatus: ['met'] }
+  });
+  assert.equal(result.decision, 'closed');
 });
