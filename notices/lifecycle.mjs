@@ -91,14 +91,12 @@ export function hasVerifiedSource(notice, today = localToday()) {
 }
 
 export function noticeLifecycleStatus(notice, today = localToday()) {
-  if (!isRecord(notice)) return 'needs-verification';
+  if (!hasVerifiedSource(notice, today)) return 'needs-verification';
 
   const status = typeof notice.status === 'string' ? notice.status.toLowerCase() : '';
   if (CLOSED_STATUSES.has(status)) return 'closed';
-  if (validDateOnly(notice.deadline) && validDateOnly(today) && notice.deadline < today) {
-    return 'closed';
-  }
-  return hasVerifiedSource(notice, today) ? 'open' : 'needs-verification';
+  if (validDateOnly(notice.deadline) && notice.deadline < today) return 'closed';
+  return 'open';
 }
 
 function trackedChanges(previous, incoming) {
@@ -130,12 +128,12 @@ export function reconcileNoticeFeed(current = [], fetched = [], { today = localT
   const positionBySource = new Map();
 
   for (const [index, notice] of result.entries()) {
-    const sourceKey = canonicalSourceUrl(notice.source?.url);
+    const sourceKey = hasVerifiedSource(notice, today) ? canonicalSourceUrl(notice.source?.url) : null;
     if (sourceKey && !positionBySource.has(sourceKey)) positionBySource.set(sourceKey, index);
   }
 
   for (const incoming of fetched) {
-    const sourceKey = canonicalSourceUrl(incoming.source?.url);
+    const sourceKey = hasVerifiedSource(incoming, today) ? canonicalSourceUrl(incoming.source?.url) : null;
     let previousIndex = positionById.has(incoming.id)
       ? positionById.get(incoming.id)
       : sourceKey && positionBySource.has(sourceKey)
@@ -167,7 +165,7 @@ export function reconcileNoticeFeed(current = [], fetched = [], { today = localT
 
   const primaryBySource = new Map();
   for (const notice of result) {
-    const sourceKey = canonicalSourceUrl(notice.source?.url);
+    const sourceKey = hasVerifiedSource(notice, today) ? canonicalSourceUrl(notice.source?.url) : null;
     if (!sourceKey) continue;
     const primary = primaryBySource.get(sourceKey);
     if (primary) notice.duplicateOf = primary.id;
