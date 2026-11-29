@@ -190,3 +190,16 @@ test('comparison matrix keeps unverified source and unmatched eligibility visibl
   assert.ok(matrix.criteria.some(row => row.type === 'unknown' && row.label === '자격 조건 없이 유형만 지정됨' && row.cells['matrix-unverified'][0] === 'needs-check'));
 });
 
+
+
+test('duplicate checklist document ids count only once in comparison readiness', () => {
+  const notice = opportunity({
+    id: 'duplicate-docs',
+    docs: ['application', 'application', { id: 'proof' }, { id: 'proof' }, { name: 'missing id' }, null]
+  });
+  const [result] = compareOpportunities([notice], {
+    [notice.id]: { criteriaStatus: ['met'], checked: ['application', 'unknown-id'] }
+  }, { today });
+
+  assert.deepEqual(result.documents, { prepared: 1, total: 2, missing: ['proof'] });
+});
