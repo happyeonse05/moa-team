@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { compareOpportunities } from '../opportunities/comparison.mjs';
+
+const today = '2026-11-29';
+const verifiedSource = {
+  url: 'https://official.example.gov/opportunity/1',
+  checkedAt: today,
+  verified: true
+};
+const opportunity = overrides => ({
+  id: 'notice-1',
+  name: '청년 지원 공고',
+  isExample: false,
+  source: verifiedSource,
+  status: 'open',
+  deadline: '2026-12-31',
+  criteria: ['대학생'],
+  criterionTypes: ['required'],
+  docs: ['enrollment', 'application'],
+  ...overrides
+});
+
+test('a checked source and met required criteria can be recommended while unchecked preferences remain non-blocking', () => {
+  const notice = opportunity({
+    criteria: ['대학생', '지역 거주'],
+    criterionTypes: ['required', 'preferred']
+  });
+  const [result] = compareOpportunities([notice], {
+    [notice.id]: { criteriaStatus: ['met', 'needs-check'], checked: ['enrollment'] }
+  }, { today });
+
+  assert.equal(result.decision, 'recommended');
+  assert.deepEqual(result.required, { met: 1, total: 1, notMet: [], needsCheck: [] });
+  assert.deepEqual(result.preferred, { met: 0, total: 1, unresolved: ['지역 거주'] });
+  assert.deepEqual(result.documents, { prepared: 1, total: 2, missing: ['application'] });
+  assert.ok(result.reasons.includes('필수 자격 1/1 충족'));
+  assert.ok(result.reasons.some(reason => reason.includes('선호 조건 0/1') && reason.includes('필수 자격 판정에 반영하지 않음')));
+  assert.deepEqual(notice.criteria, ['대학생', '지역 거주']);
+});
+
+test('explicitly unmet required criteria block recommendation; missing and unknown required answers need review', () => {
+  const unmet = opportunity({ id: 'unmet' });
+  const missing = opportunity({ id: 'missing' });
+  const unknownType = opportunity({ id: 'unknown-type', criterionTypes: ['uncategorized'] });
+  const results = compareOpportunities([unmet, missing, unknownType], {
+    unmet: { criteriaStatus: ['not-met'] },
+    missing: { criteriaStatus: [] },
+    'unknown-type': { criteriaStatus: ['met'] }
+  }, { today });
+
+  assert.equal(results.find(item => item.id === 'unmet').decision, 'not-eligible');
+  assert.ok(results.find(item => item.id === 'unmet').reasons.some(reason => reason.includes('필수 자격 미충족')));
+  assert.equal(results.find(item => item.id === 'missing').decision, 'needs-check');
+  assert.equal(results.find(item => item.id === 'unknown-type').decision, 'needs-check');
+});
+
+test('empty eligibility data does not become a recommendation', () => {
+  const noCriteria = opportunity({ criteria: [], criterionTypes: [] });
+  const onlyPreferred = opportunity({ id: 'only-preferred', criteria: ['지역 거주'], criterionTypes: ['preferred'] });
+  const results = compareOpportunities([noCriteria, onlyPreferred], {
+    'only-preferred': { criteriaStatus: ['met'] }
+  }, { today });
+
+  assert.ok(results.every(item => item.decision === 'needs-check'));
+  assert.ok(results.every(item => item.reasons.includes('필수 자격 기준을 확인할 수 없음')));
+});
+
+test('unverified, example, expired, and closed notices are never recommended', () => {
+  const unverified = opportunity({ id: 'unverified', source: { ...verifiedSource, verified: false } });
+  const example = opportunity({ id: 'example', isExample: true });
+  const futureCheck = opportunity({ id: 'future-check', source: { ...verifiedSource, checkedAt: '2026-11-30' } });
+  const expired = opportunity({ id: 'expired', deadline: '2026-11-28' });
+  const closed = opportunity({ id: 'closed', status: 'closed' });
+  const results = compareOpportunities([unverified, example, futureCheck, expired, closed], {
+    unverified: { criteriaStatus: ['met'] },
+    example: { criteriaStatus: ['met'] },
+    'future-check': { criteriaStatus: ['met'] },
+    expired: { criteriaStatus: ['met'] },
+    closed: { criteriaStatus: ['met'] }
+  }, { today });
+
+  assert.deepEqual(results.map(item => [item.id, item.decision]), [
+    ['unverified', 'needs-verification'],
+    ['example', 'needs-verification'],
+    ['future-check', 'needs-verification'],
+    ['expired', 'closed'],
+    ['closed', 'closed']
+  ]);
+  assert.ok(results.slice(0, 3).every(item => item.source.verified === false));
+});
+
+test('comparison ranks only after decision safety, then compares preference and checklist completion rates', () => {
+  const candidates = [
+    opportunity({ id: 'review', criteria: ['대학생'], criterionTypes: ['required'] }),
+    opportunity({ id: 'low', criteria: ['대학생', '지역 거주'], criterionTypes: ['required', 'preferred'] }),
+    opportunity({ id: 'best', criteria: ['대학생', '지역 거주'], criterionTypes: ['required', 'preferred'] }),
+    opportunity({ id: 'blocked', criteria: ['대학생'], criterionTypes: ['required'] }),
+    opportunity({ id: 'unverified', source: { ...verifiedSource, verified: false } }),
+    opportunity({ id: 'closed', status: 'closed' })
+  ];
+  const states = new Map([
+    ['review', { criteriaStatus: ['needs-check'] }],
+    ['low', { criteriaStatus: ['met', 'needs-check'], checked: [] }],
+    ['best', { criteriaStatus: ['met', 'met'], checked: ['enrollment', 'application'] }],
+    ['blocked', { criteriaStatus: ['not-met'] }],
+    ['unverified', { criteriaStatus: ['met'] }],
+    ['closed', { criteriaStatus: ['met'] }]
+  ]);
+
+  const results = compareOpportunities(candidates, states, { today });
+  assert.deepEqual(results.map(item => [item.id, item.decision]), [
+    ['best', 'recommended'],
+    ['low', 'recommended'],
+    ['review', 'needs-check'],
+    ['blocked', 'not-eligible'],
+    ['unverified', 'needs-verification'],
+    ['closed', 'closed']
+  ]);
+});
+
+test('invalid dates, duplicate ids, and malformed lists are rejected', () => {
+  assert.throws(() => compareOpportunities([], {}, { today: '2026-02-30' }), /valid YYYY-MM-DD/);
+  assert.throws(() => compareOpportunities({}, {}, { today }), /opportunities must be an array/);
+  assert.throws(() => compareOpportunities([opportunity(), opportunity()], {}, { today }), /ids must be unique/);
+  assert.throws(() => compareOpportunities([{ name: 'missing id' }], {}, { today }), /non-empty string id/);
+});
