@@ -47,6 +47,7 @@ test('source must have an explicit verification attestation and a valid non-futu
 test('unverified notices never appear open and expired notices become closed', () => {
   assert.equal(noticeLifecycleStatus(verified({ source: { url: 'https://example.gov/a', checkedAt: '', verified: false } }), '2026-11-29'), 'needs-verification');
   assert.equal(noticeLifecycleStatus(verified({ deadline: '2026-11-28' }), '2026-11-29'), 'closed');
+  assert.equal(noticeLifecycleStatus(verified({ deadline: '2026-11-28', source: { ...verified({}).source, verified: false } }), '2026-11-29'), 'needs-verification');
   assert.equal(noticeLifecycleStatus(verified({ status: 'closed' }), '2026-11-29'), 'closed');
   assert.equal(noticeLifecycleStatus(verified({ deadline: '2026-11-29' }), '2026-11-29'), 'open');
 });
@@ -95,6 +96,11 @@ test('same verified source is linked as a duplicate rather than deleting either 
   assert.equal(repeatedFetch.length, 2);
   assert.equal(repeatedFetch[0].id, 'saved-notice');
   assert.equal(repeatedFetch[1].duplicateOf, 'saved-notice');
+
+  const unverifiedCopy = { ...duplicate, id: 'unverified-copy', source: { ...duplicate.source, verified: false } };
+  const withoutProof = reconcileNoticeFeed([], [primary, unverifiedCopy], { today: '2026-11-29' });
+  assert.equal(withoutProof[1].duplicateOf, null);
+  assert.equal(withoutProof[1].lifecycleStatus, 'needs-verification');
 });
 
 test('old records absent from a fetch remain stored and receive an up-to-date lifecycle status', () => {
