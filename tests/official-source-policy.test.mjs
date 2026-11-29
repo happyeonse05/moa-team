@@ -92,7 +92,7 @@ test('invalid allowlist configuration fails loudly instead of broadening trust',
     /must be an array/
   );
   assert.throws(
-    () => evaluateOfficialSource(validSource(), { allowedHosts, today: 'tomorrow' }),
+    () => evaluateOfficialSource(validSource(), { allowedHosts: allowlist, today: 'tomorrow' }),
     /valid YYYY-MM-DD/
   );
 });
