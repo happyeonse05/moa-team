@@ -66,6 +66,18 @@ test('empty eligibility data does not become a recommendation', () => {
   assert.ok(results.every(item => item.reasons.includes('필수 자격 기준을 확인할 수 없음')));
 });
 
+test('blank criteria and unmatched criterion types require review', () => {
+  const blank = opportunity({ id: 'blank', criteria: ['   '], criterionTypes: ['required'] });
+  const extraType = opportunity({ id: 'extra-type', criteria: ['대학생'], criterionTypes: ['required', 'preferred'] });
+  const results = compareOpportunities([blank, extraType], {
+    blank: { criteriaStatus: ['met'] },
+    'extra-type': { criteriaStatus: ['met'] }
+  }, { today });
+
+  assert.ok(results.every(item => item.decision === 'needs-check'));
+  assert.ok(results.every(item => item.reasons.some(reason => reason.includes('유형이 구분되지 않은 자격 확인 필요'))));
+});
+
 test('unverified, example, expired, and closed notices are never recommended', () => {
   const unverified = opportunity({ id: 'unverified', source: { ...verifiedSource, verified: false } });
   const example = opportunity({ id: 'example', isExample: true });
