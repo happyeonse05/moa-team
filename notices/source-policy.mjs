@@ -2,6 +2,7 @@ import { CURATED_OFFICIAL_HOSTS } from './official-source-catalog.mjs';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+export const DEFAULT_SOURCE_CHECK_MAX_AGE_DAYS = 30;
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -17,6 +18,10 @@ function validDateOnly(value) {
   return date.getUTCFullYear() === year
     && date.getUTCMonth() === month - 1
     && date.getUTCDate() === day;
+}
+
+function daysBetweenDateOnly(start, end) {
+  return (Date.parse(end + 'T00:00:00.000Z') - Date.parse(start + 'T00:00:00.000Z')) / 86400000;
 }
 
 function seoulToday() {
@@ -49,17 +54,22 @@ function createResult(status, reason, details = {}) {
 /**
  * Check whether a checked HTTPS URL uses an exact host in server-owned config.
  *
- * A host match is only an allowlist signal. It does not establish that a page
- * is an official notice, confirm its contents, or prove that an application is
- * still open. Callers must keep the host list curated and complete a human or
- * otherwise trusted publisher/content verification before setting verified.
+ * The source-check date expires after the configured age (30 days by default),
+ * so old checks return needs-verification. A host match is still only an
+ * allowlist signal; it does not establish that a page is an official notice,
+ * confirm its contents, or prove that an application is still open. Callers
+ * must keep the host list curated and separately verify the publisher/content.
  */
 export function evaluateOfficialSource(source, options = {}) {
   if (!isRecord(options)) throw new TypeError('options must be an object');
   const allowedHosts = options.allowedHosts ?? [];
   const today = options.today ?? seoulToday();
+  const maxCheckAgeDays = options.maxCheckAgeDays ?? DEFAULT_SOURCE_CHECK_MAX_AGE_DAYS;
   if (!Array.isArray(allowedHosts)) throw new TypeError('allowedHosts must be an array');
   if (!validDateOnly(today)) throw new TypeError('today must be a valid YYYY-MM-DD date');
+  if (!Number.isInteger(maxCheckAgeDays) || maxCheckAgeDays < 0 || maxCheckAgeDays > 365) {
+    throw new TypeError('maxCheckAgeDays must be an integer from 0 to 365');
+  }
 
   const normalizedHosts = allowedHosts.map(normalizeHostname);
   if (normalizedHosts.some(host => host === null)) {
@@ -103,6 +113,16 @@ export function evaluateOfficialSource(source, options = {}) {
     return createResult('needs-verification', 'check-date-in-future', { hostname });
   }
 
+  const checkAgeDays = daysBetweenDateOnly(source.checkedAt, today);
+  if (checkAgeDays > maxCheckAgeDays) {
+    return createResult('needs-verification', 'check-date-stale', {
+      hostname,
+      checkedAt: source.checkedAt,
+      checkAgeDays,
+      maxCheckAgeDays
+    });
+  }
+
   url.hash = '';
   return createResult('host-allowlisted', null, {
     hostname,
@@ -111,7 +131,6 @@ export function evaluateOfficialSource(source, options = {}) {
     publisherVerified: false
   });
 }
-
 
 /**
  * Apply the repository's curated portal host list. Host matching is still only
