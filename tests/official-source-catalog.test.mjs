@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import {
   CURATED_OFFICIAL_HOSTS,
   CURATED_OFFICIAL_PORTALS,
-  findCuratedOfficialPortal
+  findCuratedOfficialPortal,
+  findCuratedOfficialPortalsByCategory
 } from '../notices/official-source-catalog.mjs';
 
 test('catalogued portals point to HTTPS references on an explicitly listed exact host', () => {
@@ -42,6 +43,27 @@ test('catalog covers scholarship, youth policy, startup support, contests and ex
       .map(portal => portal.id),
     ['gangwon-external-activities']
   );
+});
+
+test('category lookup returns frozen source entries in catalog order', () => {
+  const contests = findCuratedOfficialPortalsByCategory(' CONTEST ');
+  assert.deepEqual(contests.map(portal => portal.id), [
+    'gangwon-external-activities',
+    'daejeon-contests'
+  ]);
+  assert.equal(Object.isFrozen(contests), true);
+
+  assert.deepEqual(
+    findCuratedOfficialPortalsByCategory('external-activity').map(portal => portal.id),
+    ['gangwon-external-activities']
+  );
+  assert.deepEqual(
+    findCuratedOfficialPortalsByCategory('scholarship').map(portal => portal.id),
+    ['kosaf-scholarships']
+  );
+  assert.deepEqual(findCuratedOfficialPortalsByCategory('unknown-category'), []);
+  assert.deepEqual(findCuratedOfficialPortalsByCategory(null), []);
+  assert.deepEqual(findCuratedOfficialPortalsByCategory('   '), []);
 });
 
 test('new public activity portals resolve to their reviewed exact hosts', () => {
