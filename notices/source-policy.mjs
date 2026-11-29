@@ -1,3 +1,5 @@
+import { CURATED_OFFICIAL_HOSTS } from './official-source-catalog.mjs';
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -107,5 +109,18 @@ export function evaluateOfficialSource(source, options = {}) {
     checkedAt: source.checkedAt,
     sourceUrl: url.toString(),
     publisherVerified: false
+  });
+}
+
+
+/**
+ * Apply the repository's curated portal host list. Host matching is still only
+ * a directory signal; callers must verify each notice and publisher separately.
+ */
+export function evaluateCuratedOfficialSource(source, options = {}) {
+  if (!isRecord(options)) throw new TypeError('options must be an object');
+  return evaluateOfficialSource(source, {
+    ...options,
+    allowedHosts: CURATED_OFFICIAL_HOSTS
   });
 }
