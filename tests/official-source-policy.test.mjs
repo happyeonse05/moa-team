@@ -76,9 +76,9 @@ test('invalid and future source-check dates remain unverified', () => {
     evaluateOfficialSource(validSource({ checkedAt: '2026-12-01' }), { allowedHosts: allowlist, today: '2026-11-30' }).reason,
     'check-date-in-future'
   );
-  assert.equal(
-    evaluateOfficialSource(validSource(), { allowedHosts: allowlist, today: '2026-02-30' }).reason,
-    'invalid-date'
+  assert.throws(
+    () => evaluateOfficialSource(validSource(), { allowedHosts: allowlist, today: '2026-02-30' }),
+    /valid YYYY-MM-DD/
   );
 });
 
