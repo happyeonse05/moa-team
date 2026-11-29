@@ -61,3 +61,27 @@ test('unknown requirement type remains blocked for review', () => {
   assert.equal(result.unknownType, true);
   assert.equal(result.ready, false);
 });
+
+test('unchecked preferred criteria do not block verified required criteria', () => {
+  const policy = sourced({
+    criteria: ['거주 조건', '선호 지역'],
+    criterionTypes: ['required', 'preferred'],
+    progress: { criteriaStatus: ['met'], checked: ['document'], applied: false, failed: false }
+  });
+  const result = context.evaluateEligibility(policy, policy.progress);
+  assert.equal(result.statuses[1], 'needs-check');
+  assert.equal(result.needsCheck, false);
+  assert.equal(result.ready, true);
+  assert.equal(context.getStage(policy), 2);
+});
+
+test('a preferred criterion marked not met does not negate required eligibility', () => {
+  const policy = sourced({
+    criteria: ['거주 조건', '선호 지역'],
+    criterionTypes: ['required', 'preferred'],
+    progress: { criteriaStatus: ['met', 'not-met'], checked: ['document'], applied: false, failed: false }
+  });
+  const result = context.evaluateEligibility(policy, policy.progress);
+  assert.equal(result.requiredNotMet, false);
+  assert.equal(result.ready, true);
+});
