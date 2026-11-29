@@ -84,14 +84,19 @@ export function compareOpportunities(opportunities, statesById = {}, { today = l
     const unknown = [];
 
     criteria.forEach((criterion, criterionIndex) => {
-      const label = criterionText(criterion) || '이름 없는 자격 조건';
+      const text = criterionText(criterion);
+      const label = text || '이름 없는 자격 조건';
       const type = types[criterionIndex];
       const answer = CRITERION_STATES.has(statuses[criterionIndex]) ? statuses[criterionIndex] : 'needs-check';
       const item = { label, answer };
-      if (type === 'required') required.push(item);
+      if (!text) unknown.push(item);
+      else if (type === 'required') required.push(item);
       else if (type === 'preferred') preferred.push(item);
       else unknown.push(item);
     });
+    for (let index = criteria.length; index < types.length; index++) {
+      unknown.push({ label: '자격 조건 없이 유형만 지정됨', answer: 'needs-check' });
+    }
 
     const requiredNotMet = required.filter(item => item.answer === 'not-met');
     const requiredNeedsCheck = required.filter(item => item.answer === 'needs-check');
