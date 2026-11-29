@@ -116,11 +116,11 @@ export function compareOpportunities(opportunities, statesById = {}, { today = l
 
     const documents = Array.isArray(notice.docs) ? notice.docs : [];
     const checkedDocuments = new Set(Array.isArray(state.checked) ? state.checked.filter(value => typeof value === 'string') : []);
-    const documentIds = documents.map(document => {
+    const documentIds = [...new Set(documents.map(document => {
       if (typeof document === 'string') return document;
       if (isRecord(document) && typeof document.id === 'string') return document.id;
       return '';
-    }).filter(Boolean);
+    }).filter(Boolean))];
     const preparedDocuments = documentIds.filter(id => checkedDocuments.has(id));
     const missingDocuments = documentIds.filter(id => !checkedDocuments.has(id));
 
