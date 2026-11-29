@@ -1,4 +1,4 @@
-const DATE_ONLY = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const CRITERION_STATES = new Set(['met', 'not-met', 'needs-check']);
 const DECISION_ORDER = Object.freeze({
   recommended: 0,
@@ -53,11 +53,9 @@ function criterionText(value) {
   return '';
 }
 
-function ratioCompare(left, right, field) {
-  const a = left[field];
-  const b = right[field];
-  if (!a.total || !b.total) return Number(b.total > 0) - Number(a.total > 0);
-  return b.met * a.total - a.met * b.total;
+function ratioCompare(leftMet, leftTotal, rightMet, rightTotal) {
+  if (!leftTotal || !rightTotal) return Number(rightTotal > 0) - Number(leftTotal > 0);
+  return rightMet * leftTotal - leftMet * rightTotal;
 }
 
 /**
@@ -156,9 +154,9 @@ export function compareOpportunities(opportunities, statesById = {}, { today = l
   rows.sort((left, right) => {
     const byDecision = DECISION_ORDER[left.decision] - DECISION_ORDER[right.decision];
     if (byDecision) return byDecision;
-    const byPreferred = ratioCompare(left, right, 'preferred');
+    const byPreferred = ratioCompare(left.preferred.met, left.preferred.total, right.preferred.met, right.preferred.total);
     if (byPreferred) return byPreferred;
-    const byDocuments = ratioCompare(left.documents, right.documents, 'documents');
+    const byDocuments = ratioCompare(left.documents.prepared, left.documents.total, right.documents.prepared, right.documents.total);
     if (byDocuments) return byDocuments;
     return left._index - right._index;
   });
