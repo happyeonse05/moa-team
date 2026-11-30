@@ -36,7 +36,7 @@ function walk(element) {
 
 test('source directory page renders curated sources and filters without claiming notice verification', async () => {
   const previousDocument = globalThis.document;
-  const categories = ['all', 'scholarship', 'startup-support', 'contest', 'external-activity', 'youth-policy'];
+  const categories = ['all', 'scholarship', 'startup-support', 'small-business-support', 'contest', 'external-activity', 'youth-policy'];
   const buttons = categories.map(category => {
     const button = new ElementStub('button');
     button.dataset.category = category;
@@ -74,6 +74,16 @@ test('source directory page renders curated sources and filters without claiming
       walk(sourceList).some(element => element.textContent.includes('개별 공고')),
       false
     );
+
+    buttons.find(button => button.dataset.category === 'small-business-support').handlers.click();
+    assert.equal(sourceList.children.length, 1);
+    const smallBusinessLinks = sourceList.children.flatMap(walk).filter(element => element.tagName === 'a');
+    assert.equal(smallBusinessLinks.length, 1);
+    assert.match(smallBusinessLinks[0].href, /bizinfo\\.go\\.kr/);
+    assert.equal(
+      buttons.find(button => button.dataset.category === 'small-business-support').attributes['aria-pressed'],
+      'true'
+    );
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
@@ -87,6 +97,7 @@ test('official source page states its scope, verification limits, and filter cat
   assert.match(html, /실제 공고를 수집하거나 개별 공고를 검증하지 않습니다/);
   assert.match(html, /data-category="scholarship"/);
   assert.match(html, /data-category="startup-support"/);
+  assert.match(html, /data-category="small-business-support"/);
   assert.match(html, /data-category="contest"/);
   assert.match(html, /data-category="external-activity"/);
   assert.match(html, /data-category="youth-policy"/);
