@@ -25,7 +25,7 @@ function updateCategoryUrl(category) {
   const url = new URL(window.location.href);
   if (category === 'all') url.searchParams.delete('category');
   else url.searchParams.set('category', category);
-  window.history.replaceState(null, '', url);
+  window.history.pushState(null, '', url);
 }
 
 const filterButtons = [...document.querySelectorAll('[data-category]')];
@@ -102,5 +102,7 @@ filterButtons.forEach(button => {
     render(category);
   });
 });
+
+window.addEventListener('popstate', () => render(requestedCategory()));
 
 render(requestedCategory());
