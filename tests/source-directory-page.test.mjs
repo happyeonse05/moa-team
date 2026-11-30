@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 class ElementStub {
@@ -77,4 +78,17 @@ test('source directory page renders curated sources and filters without claiming
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
   }
+});
+
+test('official source page states its scope, verification limits, and filter categories in markup', async () => {
+  const html = await readFile(new URL('../official-sources.html', import.meta.url), 'utf8');
+
+  assert.match(html, /이 목록은 공고 목록이 아닙니다/);
+  assert.match(html, /실제 공고를 수집하거나 개별 공고를 검증하지 않습니다/);
+  assert.match(html, /data-category="scholarship"/);
+  assert.match(html, /data-category="startup-support"/);
+  assert.match(html, /data-category="contest"/);
+  assert.match(html, /data-category="external-activity"/);
+  assert.match(html, /data-category="youth-policy"/);
+  assert.match(html, /notices\/source-directory-page\.mjs/);
 });
