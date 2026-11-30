@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reconcileOpportunityChecklist } from '../opportunities/checklist-reconcile.mjs';
+import { reconcileOpportunityChecklist, reconcileOpportunityUserState } from '../opportunities/checklist-reconcile.mjs';
 
 test('keeps answers with unchanged criteria when the official notice reorders them', () => {
   const previousNotice = {
@@ -98,4 +98,53 @@ test('invalid saved answers default to needs-check and inputs are not mutated', 
 
 test('requires a next notice snapshot', () => {
   assert.throws(() => reconcileOpportunityChecklist(), /nextNotice must be an object/);
+});
+
+
+test('preserves unrelated persisted user data while reconciling checklist fields', () => {
+  const previousUserState = {
+    criteriaStatus: ['met', 'not-met'],
+    checked: ['shared-form', 'removed-form'],
+    applied: false,
+    failed: false,
+    savedNote: { text: '사용자가 적어 둔 메모', pinned: true },
+    reminder: { date: '2026-12-15' }
+  };
+  const snapshot = JSON.stringify(previousUserState);
+  const result = reconcileOpportunityUserState({
+    previousNotice: {
+      criteria: ['국내 거주', '성년'],
+      criterionTypes: ['required', 'required'],
+      docs: ['shared-form', 'removed-form']
+    },
+    previousUserState,
+    nextNotice: {
+      criteria: ['성년', '국내 거주', '재학 중'],
+      criterionTypes: ['required', 'required', 'preferred'],
+      docs: ['shared-form', 'new-form']
+    }
+  });
+
+  assert.deepEqual(result, {
+    criteriaStatus: ['not-met', 'met', 'needs-check'],
+    checked: ['shared-form'],
+    applied: false,
+    failed: false,
+    savedNote: { text: '사용자가 적어 둔 메모', pinned: true },
+    reminder: { date: '2026-12-15' }
+  });
+  assert.notStrictEqual(result.savedNote, previousUserState.savedNote);
+  assert.notStrictEqual(result.reminder, previousUserState.reminder);
+  assert.equal(JSON.stringify(previousUserState), snapshot);
+  assert.equal(Object.isFrozen(result), true);
+});
+
+test('rejects non-JSON saved state instead of returning a partial user record', () => {
+  const previousUserState = { savedNote: {} };
+  previousUserState.savedNote.self = previousUserState.savedNote;
+
+  assert.throws(() => reconcileOpportunityUserState({
+    previousUserState,
+    nextNotice: { criteria: [], criterionTypes: [], docs: [] }
+  }), /JSON-compatible data/);
 });
