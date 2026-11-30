@@ -24,14 +24,26 @@ test('keeps answers with unchanged criteria when the official notice reorders th
   assert.deepEqual(result.checked, ['transcript']);
 });
 
-test('resets an answer if a criterion changes wording or required/preferred classification', () => {
+test('resets answers if a criterion changes wording or required/preferred classification', () => {
   const result = reconcileOpportunityChecklist({
+    previousNotice: {
+      criteria: ['연령 기준', '성년'],
+      criterionTypes: ['required', 'required']
+    },
+    previousUserState: { criteriaStatus: ['met', 'not-met'] },
+    nextNotice: {
+      criteria: ['연령 기준', '성년'],
+      criterionTypes: ['preferred', 'required']
+    }
+  });
+  const reworded = reconcileOpportunityChecklist({
     previousNotice: { criteria: ['연령 기준'], criterionTypes: ['required'] },
     previousUserState: { criteriaStatus: ['met'] },
-    nextNotice: { criteria: ['연령 기준'], criterionTypes: ['preferred'] }
+    nextNotice: { criteria: ['연령 조건'], criterionTypes: ['required'] }
   });
 
-  assert.deepEqual(result.criteriaStatus, ['needs-check']);
+  assert.deepEqual(result.criteriaStatus, ['needs-check', 'not-met']);
+  assert.deepEqual(reworded.criteriaStatus, ['needs-check']);
 });
 
 test('new criteria and documents start unchecked while removed document checks are discarded', () => {
@@ -53,6 +65,19 @@ test('ambiguous duplicate prior criteria do not transfer a potentially misapplie
   });
 
   assert.deepEqual(result.criteriaStatus, ['needs-check']);
+});
+
+test('ambiguous duplicate next criteria require review rather than duplicating a saved answer', () => {
+  const result = reconcileOpportunityChecklist({
+    previousNotice: { criteria: ['연령 기준'], criterionTypes: ['required'] },
+    previousUserState: { criteriaStatus: ['met'] },
+    nextNotice: {
+      criteria: ['연령 기준', '연령 기준'],
+      criterionTypes: ['required', 'required']
+    }
+  });
+
+  assert.deepEqual(result.criteriaStatus, ['needs-check', 'needs-check']);
 });
 
 test('invalid saved answers default to needs-check and inputs are not mutated', () => {
