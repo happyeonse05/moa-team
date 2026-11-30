@@ -148,3 +148,52 @@ test('rejects non-JSON saved state instead of returning a partial user record', 
     nextNotice: { criteria: [], criterionTypes: [], docs: [] }
   }), /JSON-compatible data/);
 });
+
+
+test('resets a completed document when its stable ID keeps a changed official descriptor', () => {
+  const result = reconcileOpportunityChecklist({
+    previousNotice: {
+      criteria: [],
+      criterionTypes: [],
+      docs: [
+        { id: 'income-form', title: 'Income form', instructions: { copies: 1, signed: true } },
+        { id: 'transcript', title: 'Transcript', url: 'https://example.gov/transcript' }
+      ]
+    },
+    previousUserState: { criteriaStatus: [], checked: ['income-form', 'transcript'] },
+    nextNotice: {
+      criteria: [],
+      criterionTypes: [],
+      docs: [
+        { instructions: { signed: true, copies: 1 }, title: 'Income form', id: 'income-form' },
+        { id: 'transcript', title: 'Official transcript', url: 'https://example.gov/transcript' }
+      ]
+    }
+  });
+
+  assert.deepEqual(result.checked, ['income-form']);
+});
+
+test('does not carry a document check when its ID is duplicated in either snapshot', () => {
+  const duplicatePrevious = reconcileOpportunityChecklist({
+    previousNotice: {
+      criteria: [],
+      criterionTypes: [],
+      docs: [{ id: 'form', title: 'Form A' }, { id: 'form', title: 'Form B' }]
+    },
+    previousUserState: { criteriaStatus: [], checked: ['form'] },
+    nextNotice: { criteria: [], criterionTypes: [], docs: [{ id: 'form', title: 'Form A' }] }
+  });
+  const duplicateNext = reconcileOpportunityChecklist({
+    previousNotice: { criteria: [], criterionTypes: [], docs: [{ id: 'form', title: 'Form A' }] },
+    previousUserState: { criteriaStatus: [], checked: ['form'] },
+    nextNotice: {
+      criteria: [],
+      criterionTypes: [],
+      docs: [{ id: 'form', title: 'Form A' }, { id: 'form', title: 'Form A' }]
+    }
+  });
+
+  assert.deepEqual(duplicatePrevious.checked, []);
+  assert.deepEqual(duplicateNext.checked, []);
+});
