@@ -16,8 +16,15 @@ function criteriaFor(notice) {
         : '';
     const normalizedLabel = label.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ko-KR');
     const type = types[index];
+    const descriptor = typeof criterion === 'string'
+      ? normalizedLabel
+      : isRecord(criterion) && typeof criterion.label === 'string'
+        ? { ...criterion, label: normalizedLabel }
+        : null;
     return {
-      key: normalizedLabel && CRITERION_TYPES.has(type) ? JSON.stringify([type, normalizedLabel]) : null,
+      key: normalizedLabel && descriptor !== null && CRITERION_TYPES.has(type)
+        ? JSON.stringify([type, stableJson(descriptor)])
+        : null,
       type,
       label: normalizedLabel
     };
@@ -75,8 +82,8 @@ function documentSnapshots(notice) {
 
 /**
  * Reconcile saved checklist answers after an official notice snapshot changes.
- * Answers follow a criterion only when its normalized label and declared type
- * still match uniquely in both snapshots. Ambiguous or new criteria need review.
+ * Answers follow a criterion only when its normalized label, full descriptor,
+ * and declared type still match uniquely in both snapshots. Ambiguous or new criteria need review.
  * Completed documents survive only while their unique IDs and descriptors remain unchanged.
  */
 export function reconcileOpportunityChecklist({
