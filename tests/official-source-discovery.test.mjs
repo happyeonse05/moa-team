@@ -22,6 +22,22 @@ test('category discovery evaluates curated source dates without claiming notice 
   assert.equal(Object.isFrozen(results), true);
 });
 
+test('all returns the complete curated directory in catalog order', () => {
+  const results = evaluateCuratedOfficialPortalsByCategory('ALL', {
+    today: '2026-11-30'
+  });
+
+  assert.deepEqual(results.map(result => result.portal.id), [
+    'kosaf-scholarships',
+    'youthcenter-policy-search',
+    'k-startup-notices',
+    'bizinfo-support',
+    'gangwon-external-activities',
+    'daejeon-contests'
+  ]);
+  assert.equal(Object.isFrozen(results), true);
+});
+
 test('category discovery marks stale portal checks for re-verification and supports an explicit age limit', () => {
   const stale = evaluateCuratedOfficialPortalsByCategory('scholarship', {
     today: '2027-01-01'
