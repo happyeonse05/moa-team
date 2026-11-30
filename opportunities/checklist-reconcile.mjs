@@ -141,7 +141,7 @@ function assertJsonCompatible(value, ancestors = new Set()) {
       }
       for (const key of Reflect.ownKeys(value)) {
         if (key === 'length') continue;
-        if (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/u.test(key)
+        if (typeof key !== 'string' || !Number.isSafeInteger(Number(key)) || Number(key) < 0
           || String(Number(key)) !== key || Number(key) >= value.length) {
           throw new TypeError('previousUserState must contain JSON-compatible data');
         }
