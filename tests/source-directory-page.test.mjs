@@ -44,6 +44,18 @@ test('source directory page renders curated sources and filters without claiming
   });
   const statusNode = new ElementStub('p');
   const sourceList = new ElementStub('ul');
+  const previousWindow = globalThis.window;
+  let currentUrl = new URL('https://moa.test/official-sources.html?ref=bookmark');
+  globalThis.window = {
+    get location() {
+      return currentUrl;
+    },
+    history: {
+      replaceState(_state, _title, nextUrl) {
+        currentUrl = new URL(nextUrl, currentUrl);
+      }
+    }
+  };
 
   globalThis.document = {
     querySelectorAll: selector => selector === '[data-category]' ? buttons : [],
