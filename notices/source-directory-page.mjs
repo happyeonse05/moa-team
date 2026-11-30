@@ -9,6 +9,25 @@ const CATEGORY_NAMES = Object.freeze({
   'external-activity': '대외활동'
 });
 
+const VALID_CATEGORIES = new Set(['all', ...Object.keys(CATEGORY_NAMES)]);
+
+function requestedCategory() {
+  try {
+    const category = new URL(window.location.href).searchParams.get('category');
+    return VALID_CATEGORIES.has(category) ? category : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+function updateCategoryUrl(category) {
+  if (!VALID_CATEGORIES.has(category)) return;
+  const url = new URL(window.location.href);
+  if (category === 'all') url.searchParams.delete('category');
+  else url.searchParams.set('category', category);
+  window.history.replaceState(null, '', url);
+}
+
 const filterButtons = [...document.querySelectorAll('[data-category]')];
 const statusNode = document.querySelector('#directory-status');
 const sourceList = document.querySelector('#source-list');
@@ -76,7 +95,12 @@ function render(category) {
 }
 
 filterButtons.forEach(button => {
-  button.addEventListener('click', () => render(button.dataset.category));
+  button.addEventListener('click', () => {
+    const category = button.dataset.category;
+    if (!VALID_CATEGORIES.has(category)) return;
+    updateCategoryUrl(category);
+    render(category);
+  });
 });
 
-render('all');
+render(requestedCategory());
