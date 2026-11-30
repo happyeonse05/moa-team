@@ -95,3 +95,40 @@ export function reconcileOpportunityChecklist({
     checked: Object.freeze(checked)
   });
 }
+
+function copyUserState(value) {
+  if (!isRecord(value)) return {};
+  let serialized;
+  try {
+    serialized = JSON.stringify(value);
+  } catch {
+    throw new TypeError('previousUserState must contain JSON-compatible data');
+  }
+  if (typeof serialized !== 'string') {
+    throw new TypeError('previousUserState must contain JSON-compatible data');
+  }
+  const copy = JSON.parse(serialized);
+  if (!isRecord(copy)) throw new TypeError('previousUserState must be an object');
+  return copy;
+}
+
+/**
+ * Reconcile checklist fields while retaining unrelated persisted user data.
+ * Local-storage-backed application state is JSON data; non-serializable state
+ * is rejected so callers cannot accidentally overwrite it with a partial copy.
+ */
+export function reconcileOpportunityUserState(options = {}) {
+  const input = isRecord(options) ? options : {};
+  const previousUserState = copyUserState(input.previousUserState);
+  const checklist = reconcileOpportunityChecklist({
+    ...input,
+    previousUserState
+  });
+
+  return Object.freeze({
+    ...previousUserState,
+    criteriaStatus: checklist.criteriaStatus,
+    checked: checklist.checked
+  });
+}
+
