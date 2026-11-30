@@ -14,14 +14,22 @@ function criteriaFor(notice) {
       : isRecord(criterion) && typeof criterion.label === 'string'
         ? criterion.label
         : '';
-    const normalizedLabel = label.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('ko-KR');
+    const normalizedLabel = label.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ko-KR');
     const type = types[index];
     return {
-      key: normalizedLabel && CRITERION_TYPES.has(type) ? type + '\\u0000' + normalizedLabel : null,
+      key: normalizedLabel && CRITERION_TYPES.has(type) ? JSON.stringify([type, normalizedLabel]) : null,
       type,
       label: normalizedLabel
     };
   });
+}
+
+function countsByKey(criteria) {
+  const counts = new Map();
+  for (const { key } of criteria) {
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return counts;
 }
 
 function documentIds(notice) {
@@ -43,8 +51,8 @@ function documentIds(notice) {
 
 /**
  * Reconcile saved checklist answers after an official notice snapshot changes.
- * Answers follow a criterion only when both its normalized label and declared
- * type still match. New, reworded, or reclassified criteria require review.
+ * Answers follow a criterion only when its normalized label and declared type
+ * still match uniquely in both snapshots. Ambiguous or new criteria need review.
  * Completed documents survive only while their stable document IDs remain.
  */
 export function reconcileOpportunityChecklist({
@@ -55,21 +63,22 @@ export function reconcileOpportunityChecklist({
   if (!isRecord(nextNotice)) throw new TypeError('nextNotice must be an object');
 
   const previousCriteria = criteriaFor(previousNotice);
+  const nextCriteria = criteriaFor(nextNotice);
+  const previousCounts = countsByKey(previousCriteria);
+  const nextCounts = countsByKey(nextCriteria);
   const previousStatuses = isRecord(previousUserState) && Array.isArray(previousUserState.criteriaStatus)
     ? previousUserState.criteriaStatus
     : [];
   const answersByKey = new Map();
-  const ambiguousKeys = new Set();
 
   previousCriteria.forEach(({ key }, index) => {
+    if (!key || previousCounts.get(key) !== 1) return;
     const answer = ANSWERS.has(previousStatuses[index]) ? previousStatuses[index] : 'needs-check';
-    if (!key) return;
-    if (answersByKey.has(key)) ambiguousKeys.add(key);
-    else answersByKey.set(key, answer);
+    answersByKey.set(key, answer);
   });
 
-  const criteriaStatus = criteriaFor(nextNotice).map(({ key }) =>
-    key && !ambiguousKeys.has(key) && answersByKey.has(key)
+  const criteriaStatus = nextCriteria.map(({ key }) =>
+    key && nextCounts.get(key) === 1 && answersByKey.has(key)
       ? answersByKey.get(key)
       : 'needs-check'
   );
