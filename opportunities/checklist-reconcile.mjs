@@ -32,28 +32,52 @@ function countsByKey(criteria) {
   return counts;
 }
 
-function documentIds(notice) {
+function stableJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  if (isRecord(value)) {
+    return '{' + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ':' + stableJson(value[key])
+    ).join(',') + '}';
+  }
+  const serialized = JSON.stringify(value);
+  return serialized === undefined ? 'undefined' : serialized;
+}
+
+function documentSnapshots(notice) {
   const docs = isRecord(notice) && Array.isArray(notice.docs) ? notice.docs : [];
-  const ids = [];
-  const seen = new Set();
+  const snapshots = new Map();
+  const counts = new Map();
+
   for (const document of docs) {
     const id = typeof document === 'string'
       ? document
       : isRecord(document) && typeof document.id === 'string'
         ? document.id
         : '';
-    if (!id || !id.trim() || id !== id.trim() || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
+    if (!id || !id.trim() || id !== id.trim()) continue;
+
+    counts.set(id, (counts.get(id) || 0) + 1);
+    if (isRecord(document)) {
+      const details = Object.fromEntries(
+        Object.keys(document).filter(key => key !== 'id').sort().map(key => [key, document[key]])
+      );
+      snapshots.set(id, stableJson(details));
+    } else if (!snapshots.has(id)) {
+      snapshots.set(id, stableJson({}));
+    }
   }
-  return ids;
+
+  for (const [id, count] of counts) {
+    if (count > 1) snapshots.set(id, null);
+  }
+  return snapshots;
 }
 
 /**
  * Reconcile saved checklist answers after an official notice snapshot changes.
  * Answers follow a criterion only when its normalized label and declared type
  * still match uniquely in both snapshots. Ambiguous or new criteria need review.
- * Completed documents survive only while their stable document IDs remain.
+ * Completed documents survive only while their unique IDs and descriptors remain unchanged.
  */
 export function reconcileOpportunityChecklist({
   previousNotice = null,
@@ -88,7 +112,13 @@ export function reconcileOpportunityChecklist({
       ? previousUserState.checked.filter(id => typeof id === 'string')
       : []
   );
-  const checked = documentIds(nextNotice).filter(id => completed.has(id));
+  const nextDocuments = documentSnapshots(nextNotice);
+  const previousDocuments = documentSnapshots(previousNotice);
+  const checked = [...nextDocuments.entries()]
+    .filter(([id, snapshot]) => completed.has(id)
+      && snapshot !== null
+      && (previousNotice === null || previousDocuments.get(id) === snapshot))
+    .map(([id]) => id);
 
   return Object.freeze({
     criteriaStatus: Object.freeze(criteriaStatus),
