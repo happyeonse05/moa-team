@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="모아가 참고하는 공식 장학금·창업 지원·공모전·대외활동 포털과 확인일을 살펴봅니다.">
+  <title>공식 출처 안내 | 모아</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8f7f3;
+      --paper: #fffefa;
+      --ink: #2b2c26;
+      --muted: #73756c;
+      --line: #e7e5dc;
+      --coral: #d95f55;
+      --green: #466934;
+      --green-bg: #edf4e6;
+      --amber: #805300;
+      --amber-bg: #fff2d2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible { outline: 3px solid #e5ae34; outline-offset: 3px; }
+    main { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 64px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
+    .brand { color: var(--coral); font-size: 22px; font-weight: 800; text-decoration: none; }
+    .back { color: var(--muted); font-size: 14px; }
+    h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); line-height: 1.2; letter-spacing: -1.4px; }
+    .intro { max-width: 690px; margin: 14px 0 24px; color: var(--muted); }
+    .notice {
+      margin: 0 0 24px;
+      padding: 16px 18px;
+      border: 1px solid #ead9a8;
+      border-radius: 14px;
+      background: #fff8e6;
+    }
+    .notice strong { display: block; margin-bottom: 4px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+    .filters button {
+      min-height: 42px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .filters button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: white; }
+    #directory-status { min-height: 25px; margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    #source-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+    .source-card { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+    .source-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    h2 { margin: 0; font-size: 19px; line-height: 1.4; }
+    .role, .source-state { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: 12px; white-space: nowrap; }
+    .role { background: #f0eee7; color: #58594f; }
+    .source-state[data-status="host-allowlisted"] { background: var(--green-bg); color: var(--green); }
+    .source-state[data-status="needs-verification"] { background: var(--amber-bg); color: var(--amber); }
+    .source-meta, .source-note { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .source-link { display: inline-block; margin-top: 14px; color: #a43e36; font-weight: 700; text-underline-offset: 3px; }
+    .empty { padding: 28px 20px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); text-align: center; }
+    footer { margin-top: 30px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 540px) {
+      main { width: min(100% - 24px, 920px); padding-top: 22px; }
+      .source-head { display: grid; }
+      .source-card { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topline">
+      <a class="brand" href="index.html" aria-label="모아 홈">모아</a>
+      <a class="back" href="index.html">홈으로</a>
+    </div>
+
+    <h1>공식 출처 안내</h1>
+    <p class="intro">장학금, 창업 지원, 공모전, 대외활동을 찾을 때 참고하는 공공기관과 공식 포털의 주소 및 마지막 확인일입니다.</p>
+
+    <aside class="notice" aria-label="공고 확인 안내">
+      <strong>이 목록은 공고 목록이 아닙니다.</strong>
+      개별 공고의 주최자, 자격, 신청 기간과 현재 접수 상태는 각 포털의 원문에서 확인하세요. 모아는 아직 실제 공고를 수집하거나 개별 공고를 검증하지 않습니다.
+    </aside>
+
+    <nav aria-label="출처 분야">
+      <ul class="filters">
+        <li><button type="button" data-category="all" aria-pressed="true">전체 출처</button></li>
+        <li><button type="button" data-category="scholarship" aria-pressed="false">장학금</button></li>
+        <li><button type="button" data-category="startup-support" aria-pressed="false">창업 지원</button></li>
+        <li><button type="button" data-category="contest" aria-pressed="false">공모전</button></li>
+        <li><button type="button" data-category="external-activity" aria-pressed="false">대외활동</button></li>
+        <li><button type="button" data-category="youth-policy" aria-pressed="false">청년 정책</button></li>
+      </ul>
+    </nav>
+
+    <p id="directory-status" role="status" aria-live="polite">출처 목록을 불러오는 중입니다.</p>
+    <ul id="source-list" aria-label="분야별 출처 목록"></ul>
+
+    <footer>확인일은 포털 주소를 검토한 날짜입니다. 개별 게시물이나 모집 기관이 확인됐다는 뜻은 아닙니다.</footer>
+  </main>
+  <script type="module" src="notices/source-directory-page.mjs"></script>
+</body>
+</html>
