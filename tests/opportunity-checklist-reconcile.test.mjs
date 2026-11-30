@@ -226,3 +226,30 @@ test('rejects an unexpected saved-state root instead of replacing it with an emp
     nextNotice: { criteria: [], criterionTypes: [], docs: [] }
   }), { criteriaStatus: [], checked: [] });
 });
+
+test('rechecks structured criteria when their details change but ignores key order and label spacing', () => {
+  const previousNotice = {
+    criteria: [{ label: '연령 기준', range: { min: 19, max: 24 }, evidence: ['official notice'] }],
+    criterionTypes: ['required']
+  };
+  const previousUserState = { criteriaStatus: ['met'] };
+  const unchanged = reconcileOpportunityChecklist({
+    previousNotice,
+    previousUserState,
+    nextNotice: {
+      criteria: [{ evidence: ['official notice'], range: { max: 24, min: 19 }, label: ' 연령 기준 ' }],
+      criterionTypes: ['required']
+    }
+  });
+  const changed = reconcileOpportunityChecklist({
+    previousNotice,
+    previousUserState,
+    nextNotice: {
+      criteria: [{ label: '연령 기준', range: { min: 19, max: 25 }, evidence: ['official notice'] }],
+      criterionTypes: ['required']
+    }
+  });
+
+  assert.deepEqual(unchanged.criteriaStatus, ['met']);
+  assert.deepEqual(changed.criteriaStatus, ['needs-check']);
+});
