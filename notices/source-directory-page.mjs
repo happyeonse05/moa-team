@@ -62,7 +62,10 @@ function render(category) {
     const sources = buildOfficialSourceDirectory(category);
     statusNode.textContent = '출처 ' + sources.length + '곳 · 주소와 확인일 상태를 표시합니다.';
     if (sources.length === 0) {
-      sourceList.replaceChildren(appendText(document.createElement('li'), 'span', 'empty', '이 분야에 등록된 출처가 없습니다.'));
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = '이 분야에 등록된 출처가 없습니다.';
+      sourceList.replaceChildren(empty);
       return;
     }
     sourceList.replaceChildren(...sources.map(renderSource));
