@@ -1,4 +1,7 @@
-import { findCuratedOfficialPortalsByCategory } from './official-source-catalog.mjs';
+import {
+  CURATED_OFFICIAL_PORTALS,
+  findCuratedOfficialPortalsByCategory
+} from './official-source-catalog.mjs';
 import { evaluateCuratedOfficialSource } from './source-policy.mjs';
 
 function isRecord(value) {
@@ -6,16 +9,21 @@ function isRecord(value) {
 }
 
 /**
- * Return curated portals for a category with their directory source checks.
- *
- * This evaluates only the portal URL and its catalog check date. It does not
- * fetch or verify an individual notice, publisher, eligibility rule, deadline,
+ * Return curated portals for a category (or "all") with their directory
+ * source checks. This evaluates portal URLs and catalog check dates only; it
+ * does not verify an individual notice, publisher, eligibility rule, deadline,
  * or application status.
  */
 export function evaluateCuratedOfficialPortalsByCategory(category, options = {}) {
   if (!isRecord(options)) throw new TypeError('options must be an object');
 
-  const portals = findCuratedOfficialPortalsByCategory(category);
+  const normalizedCategory = typeof category === 'string'
+    ? category.trim().toLowerCase()
+    : '';
+  const portals = normalizedCategory === 'all'
+    ? CURATED_OFFICIAL_PORTALS
+    : findCuratedOfficialPortalsByCategory(category);
+
   return Object.freeze(portals.map(portal => {
     const sourceCheck = evaluateCuratedOfficialSource({
       url: portal.referenceUrl,
