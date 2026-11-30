@@ -79,7 +79,7 @@ test('source directory page renders curated sources and filters without claiming
     assert.equal(sourceList.children.length, 1);
     const smallBusinessLinks = sourceList.children.flatMap(walk).filter(element => element.tagName === 'a');
     assert.equal(smallBusinessLinks.length, 1);
-    assert.match(smallBusinessLinks[0].href, /bizinfo\\.go\\.kr/);
+    assert.equal(smallBusinessLinks[0].href.includes('bizinfo.go.kr'), true);
     assert.equal(
       buttons.find(button => button.dataset.category === 'small-business-support').attributes['aria-pressed'],
       'true'
