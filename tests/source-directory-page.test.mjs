@@ -45,15 +45,23 @@ test('source directory page renders curated sources and filters without claiming
   const statusNode = new ElementStub('p');
   const sourceList = new ElementStub('ul');
   const previousWindow = globalThis.window;
-  let currentUrl = new URL('https://moa.test/official-sources.html?ref=bookmark');
+  const historyEntries = [new URL('https://moa.test/official-sources.html?ref=bookmark')];
+  let historyIndex = 0;
+  const browserEvents = {};
   globalThis.window = {
     get location() {
-      return currentUrl;
+      return historyEntries[historyIndex];
     },
     history: {
-      replaceState(_state, _title, nextUrl) {
-        currentUrl = new URL(nextUrl, currentUrl);
+      pushState(_state, _title, nextUrl) {
+        const next = new URL(nextUrl, historyEntries[historyIndex]);
+        historyEntries.splice(historyIndex + 1);
+        historyEntries.push(next);
+        historyIndex += 1;
       }
+    },
+    addEventListener(name, handler) {
+      browserEvents[name] = handler;
     }
   };
 
@@ -78,8 +86,8 @@ test('source directory page renders curated sources and filters without claiming
     assert.equal(links.every(link => link.rel === 'noopener noreferrer'), true);
 
     buttons.find(button => button.dataset.category === 'contest').handlers.click();
-    assert.equal(currentUrl.searchParams.get('category'), 'contest');
-    assert.equal(currentUrl.searchParams.get('ref'), 'bookmark');
+    assert.equal(window.location.searchParams.get('category'), 'contest');
+    assert.equal(window.location.searchParams.get('ref'), 'bookmark');
     assert.equal(sourceList.children.length, 2);
     assert.equal(statusNode.textContent, '출처 2곳 · 주소와 확인일 상태를 표시합니다.');
     assert.equal(buttons.find(button => button.dataset.category === 'contest').attributes['aria-pressed'], 'true');
@@ -90,7 +98,7 @@ test('source directory page renders curated sources and filters without claiming
     );
 
     buttons.find(button => button.dataset.category === 'small-business-support').handlers.click();
-    assert.equal(currentUrl.searchParams.get('category'), 'small-business-support');
+    assert.equal(window.location.searchParams.get('category'), 'small-business-support');
     assert.equal(sourceList.children.length, 1);
     const smallBusinessLinks = sourceList.children.flatMap(walk).filter(element => element.tagName === 'a');
     assert.equal(smallBusinessLinks.length, 1);
@@ -99,6 +107,17 @@ test('source directory page renders curated sources and filters without claiming
       buttons.find(button => button.dataset.category === 'small-business-support').attributes['aria-pressed'],
       'true'
     );
+
+    historyIndex -= 1;
+    browserEvents.popstate();
+    assert.equal(window.location.searchParams.get('category'), 'contest');
+    assert.equal(sourceList.children.length, 2);
+    assert.equal(buttons.find(button => button.dataset.category === 'contest').attributes['aria-pressed'], 'true');
+
+    historyIndex += 1;
+    browserEvents.popstate();
+    assert.equal(window.location.searchParams.get('category'), 'small-business-support');
+    assert.equal(sourceList.children.length, 1);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
@@ -121,7 +140,7 @@ test('source directory restores a valid category from the URL and ignores unknow
   const sourceList = new ElementStub('ul');
   const currentUrl = new URL('https://moa.test/official-sources.html?category=small-business-support');
 
-  globalThis.window = { location: currentUrl, history: { replaceState() {} } };
+  globalThis.window = { location: currentUrl, history: { pushState() {} }, addEventListener() {} };
   globalThis.document = {
     querySelectorAll: selector => selector === '[data-category]' ? buttons : [],
     querySelector: selector => selector === '#directory-status'
