@@ -126,10 +126,63 @@ export function reconcileOpportunityChecklist({
   });
 }
 
+function assertJsonCompatible(value, ancestors = new Set()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+  if (typeof value === 'number' && Number.isFinite(value)) return;
+  if (typeof value !== 'object' || ancestors.has(value)) {
+    throw new TypeError('previousUserState must contain JSON-compatible data');
+  }
+
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) {
+        throw new TypeError('previousUserState must contain JSON-compatible data');
+      }
+      for (const key of Reflect.ownKeys(value)) {
+        if (key === 'length') continue;
+        if (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/u.test(key)
+          || String(Number(key)) !== key || Number(key) >= value.length) {
+          throw new TypeError('previousUserState must contain JSON-compatible data');
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) {
+          throw new TypeError('previousUserState must contain JSON-compatible data');
+        }
+        assertJsonCompatible(descriptor.value, ancestors);
+      }
+      if (Object.keys(value).length !== value.length) {
+        throw new TypeError('previousUserState must contain JSON-compatible data');
+      }
+      return;
+    }
+
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError('previousUserState must contain JSON-compatible data');
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== 'string') {
+        throw new TypeError('previousUserState must contain JSON-compatible data');
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) {
+        throw new TypeError('previousUserState must contain JSON-compatible data');
+      }
+      assertJsonCompatible(descriptor.value, ancestors);
+    }
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
 function copyUserState(value) {
-  if (!isRecord(value)) return {};
+  if (value === undefined || value === null) return {};
+  if (!isRecord(value)) throw new TypeError('previousUserState must be an object');
+
   let serialized;
   try {
+    assertJsonCompatible(value);
     serialized = JSON.stringify(value);
   } catch {
     throw new TypeError('previousUserState must contain JSON-compatible data');
