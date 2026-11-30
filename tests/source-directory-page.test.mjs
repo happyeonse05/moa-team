@@ -66,6 +66,8 @@ test('source directory page renders curated sources and filters without claiming
     assert.equal(links.every(link => link.rel === 'noopener noreferrer'), true);
 
     buttons.find(button => button.dataset.category === 'contest').handlers.click();
+    assert.equal(currentUrl.searchParams.get('category'), 'contest');
+    assert.equal(currentUrl.searchParams.get('ref'), 'bookmark');
     assert.equal(sourceList.children.length, 2);
     assert.equal(statusNode.textContent, '출처 2곳 · 주소와 확인일 상태를 표시합니다.');
     assert.equal(buttons.find(button => button.dataset.category === 'contest').attributes['aria-pressed'], 'true');
@@ -76,6 +78,7 @@ test('source directory page renders curated sources and filters without claiming
     );
 
     buttons.find(button => button.dataset.category === 'small-business-support').handlers.click();
+    assert.equal(currentUrl.searchParams.get('category'), 'small-business-support');
     assert.equal(sourceList.children.length, 1);
     const smallBusinessLinks = sourceList.children.flatMap(walk).filter(element => element.tagName === 'a');
     assert.equal(smallBusinessLinks.length, 1);
@@ -87,6 +90,54 @@ test('source directory page renders curated sources and filters without claiming
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+
+test('source directory restores a valid category from the URL and ignores unknown categories', async () => {
+  const previousDocument = globalThis.document;
+  const previousWindow = globalThis.window;
+  const categories = ['all', 'small-business-support', 'scholarship'];
+  const buttons = categories.map(category => {
+    const button = new ElementStub('button');
+    button.dataset.category = category;
+    return button;
+  });
+  const statusNode = new ElementStub('p');
+  const sourceList = new ElementStub('ul');
+  const currentUrl = new URL('https://moa.test/official-sources.html?category=small-business-support');
+
+  globalThis.window = { location: currentUrl, history: { replaceState() {} } };
+  globalThis.document = {
+    querySelectorAll: selector => selector === '[data-category]' ? buttons : [],
+    querySelector: selector => selector === '#directory-status'
+      ? statusNode
+      : selector === '#source-list'
+        ? sourceList
+        : null,
+    createElement: tagName => new ElementStub(tagName)
+  };
+
+  try {
+    await import('../notices/source-directory-page.mjs?test=directory-page-deep-link');
+    assert.equal(sourceList.children.length, 1);
+    assert.equal(statusNode.textContent, '출처 1곳 · 주소와 확인일 상태를 표시합니다.');
+    assert.equal(
+      buttons.find(button => button.dataset.category === 'small-business-support').attributes['aria-pressed'],
+      'true'
+    );
+
+    globalThis.window.location.search = '?category=unknown';
+    await import('../notices/source-directory-page.mjs?test=directory-page-invalid-category');
+    assert.equal(sourceList.children.length, 6);
+    assert.equal(buttons.find(button => button.dataset.category === 'all').attributes['aria-pressed'], 'true');
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
   }
 });
 
