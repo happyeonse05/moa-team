@@ -197,3 +197,32 @@ test('does not carry a document check when its ID is duplicated in either snapsh
   assert.deepEqual(duplicatePrevious.checked, []);
   assert.deepEqual(duplicateNext.checked, []);
 });
+
+test('rejects saved values that JSON serialization would silently discard or coerce', () => {
+  const invalidStates = [
+    { savedNote: { text: undefined } },
+    { savedNote: new Date('2026-01-02T00:00:00.000Z') },
+    { savedNote: Number.NaN },
+    { savedNote: [1, , 3] },
+    { savedNote: { get text() { return 'not plain JSON data'; } } }
+  ];
+
+  for (const previousUserState of invalidStates) {
+    assert.throws(() => reconcileOpportunityUserState({
+      previousUserState,
+      nextNotice: { criteria: [], criterionTypes: [], docs: [] }
+    }), /JSON-compatible data/);
+  }
+});
+
+test('rejects an unexpected saved-state root instead of replacing it with an empty record', () => {
+  assert.throws(() => reconcileOpportunityUserState({
+    previousUserState: ['saved-value'],
+    nextNotice: { criteria: [], criterionTypes: [], docs: [] }
+  }), /previousUserState must be an object/);
+
+  assert.deepEqual(reconcileOpportunityUserState({
+    previousUserState: null,
+    nextNotice: { criteria: [], criterionTypes: [], docs: [] }
+  }), { criteriaStatus: [], checked: [] });
+});
