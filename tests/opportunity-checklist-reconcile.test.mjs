@@ -253,3 +253,29 @@ test('rechecks structured criteria when their details change but ignores key ord
   assert.deepEqual(unchanged.criteriaStatus, ['met']);
   assert.deepEqual(changed.criteriaStatus, ['needs-check']);
 });
+
+test('rechecks malformed structured criteria instead of matching JSON serialization collisions', () => {
+  const previousNotice = {
+    criteria: [{ label: '연령 기준', range: { max: Number.NaN } }],
+    criterionTypes: ['required']
+  };
+  const previousUserState = { criteriaStatus: ['met'] };
+  const nonFiniteChanged = reconcileOpportunityChecklist({
+    previousNotice,
+    previousUserState,
+    nextNotice: {
+      criteria: [{ label: '연령 기준', range: { max: null } }],
+      criterionTypes: ['required']
+    }
+  });
+  const cyclicCriterion = { label: '연령 기준' };
+  cyclicCriterion.metadata = cyclicCriterion;
+  const cyclic = reconcileOpportunityChecklist({
+    previousNotice: { criteria: [{ label: '연령 기준' }], criterionTypes: ['required'] },
+    previousUserState,
+    nextNotice: { criteria: [cyclicCriterion], criterionTypes: ['required'] }
+  });
+
+  assert.deepEqual(nonFiniteChanged.criteriaStatus, ['needs-check']);
+  assert.deepEqual(cyclic.criteriaStatus, ['needs-check']);
+});
