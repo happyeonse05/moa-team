@@ -5,20 +5,35 @@ function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function hasJsonRecordShape(value) {
+  if (!isRecord(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  return Reflect.ownKeys(value).every(key => {
+    if (typeof key !== 'string') return false;
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor?.enumerable && Object.hasOwn(descriptor, 'value');
+  });
+}
+
 function criteriaFor(notice) {
   const criteria = isRecord(notice) && Array.isArray(notice.criteria) ? notice.criteria : [];
   const types = isRecord(notice) && Array.isArray(notice.criterionTypes) ? notice.criterionTypes : [];
   return criteria.map((criterion, index) => {
+    const structured = hasJsonRecordShape(criterion);
+    const structuredLabel = structured
+      ? Object.getOwnPropertyDescriptor(criterion, 'label')?.value
+      : null;
     const label = typeof criterion === 'string'
       ? criterion
-      : isRecord(criterion) && typeof criterion.label === 'string'
-        ? criterion.label
+      : typeof structuredLabel === 'string'
+        ? structuredLabel
         : '';
-    const normalizedLabel = label.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ko-KR');
+    const normalizedLabel = label.normalize('NFKC').trim().replace(/\\s+/gu, ' ').toLocaleLowerCase('ko-KR');
     const type = types[index];
     const descriptor = typeof criterion === 'string'
       ? normalizedLabel
-      : isRecord(criterion) && typeof criterion.label === 'string'
+      : typeof structuredLabel === 'string'
         ? { ...criterion, label: normalizedLabel }
         : null;
     const serializedDescriptor = descriptor === null ? null : stableJson(descriptor);
@@ -67,14 +82,10 @@ function stableJson(value, ancestors = new Set()) {
       return JSON.stringify(['array', items]);
     }
 
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) return null;
-    const keys = Reflect.ownKeys(value);
-    if (keys.some(key => typeof key !== 'string')) return null;
+    if (!hasJsonRecordShape(value)) return null;
     const entries = [];
-    for (const key of keys.sort()) {
+    for (const key of Object.keys(value).sort()) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) return null;
       const serialized = stableJson(descriptor.value, ancestors);
       if (serialized === null) return null;
       entries.push([key, serialized]);
@@ -91,17 +102,21 @@ function documentSnapshots(notice) {
   const counts = new Map();
 
   for (const document of docs) {
+    const record = hasJsonRecordShape(document);
     const id = typeof document === 'string'
       ? document
-      : isRecord(document) && typeof document.id === 'string'
-        ? document.id
+      : record && typeof Object.getOwnPropertyDescriptor(document, 'id')?.value === 'string'
+        ? Object.getOwnPropertyDescriptor(document, 'id').value
         : '';
     if (!id || !id.trim() || id !== id.trim()) continue;
 
     counts.set(id, (counts.get(id) || 0) + 1);
-    if (isRecord(document)) {
+    if (record) {
       const details = Object.fromEntries(
-        Object.keys(document).filter(key => key !== 'id').sort().map(key => [key, document[key]])
+        Object.keys(document).filter(key => key !== 'id').sort().map(key => [
+          key,
+          Object.getOwnPropertyDescriptor(document, key).value
+        ])
       );
       snapshots.set(id, stableJson(details));
     } else if (!snapshots.has(id)) {
