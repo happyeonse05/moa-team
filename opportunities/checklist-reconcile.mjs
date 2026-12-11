@@ -21,9 +21,10 @@ function criteriaFor(notice) {
       : isRecord(criterion) && typeof criterion.label === 'string'
         ? { ...criterion, label: normalizedLabel }
         : null;
+    const serializedDescriptor = descriptor === null ? null : stableJson(descriptor);
     return {
-      key: normalizedLabel && descriptor !== null && CRITERION_TYPES.has(type)
-        ? JSON.stringify([type, stableJson(descriptor)])
+      key: normalizedLabel && serializedDescriptor !== null && CRITERION_TYPES.has(type)
+        ? JSON.stringify([type, serializedDescriptor])
         : null,
       type,
       label: normalizedLabel
@@ -39,15 +40,49 @@ function countsByKey(criteria) {
   return counts;
 }
 
-function stableJson(value) {
-  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
-  if (isRecord(value)) {
-    return '{' + Object.keys(value).sort().map(key =>
-      JSON.stringify(key) + ':' + stableJson(value[key])
-    ).join(',') + '}';
+function stableJson(value, ancestors = new Set()) {
+  if (value === null) return JSON.stringify(['null']);
+  if (typeof value === 'string') return JSON.stringify(['string', value]);
+  if (typeof value === 'boolean') return JSON.stringify(['boolean', value]);
+  if (typeof value === 'number') {
+    return Number.isFinite(value)
+      ? JSON.stringify(['number', Object.is(value, -0) ? 0 : value])
+      : null;
   }
-  const serialized = JSON.stringify(value);
-  return serialized === undefined ? 'undefined' : serialized;
+  if (typeof value !== 'object' || ancestors.has(value)) return null;
+
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype
+        || Reflect.ownKeys(value).length !== value.length + 1) return null;
+      const items = [];
+      for (let index = 0; index < value.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) return null;
+        const serialized = stableJson(descriptor.value, ancestors);
+        if (serialized === null) return null;
+        items.push(serialized);
+      }
+      return JSON.stringify(['array', items]);
+    }
+
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return null;
+    const keys = Reflect.ownKeys(value);
+    if (keys.some(key => typeof key !== 'string')) return null;
+    const entries = [];
+    for (const key of keys.sort()) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) return null;
+      const serialized = stableJson(descriptor.value, ancestors);
+      if (serialized === null) return null;
+      entries.push([key, serialized]);
+    }
+    return JSON.stringify(['object', entries]);
+  } finally {
+    ancestors.delete(value);
+  }
 }
 
 function documentSnapshots(notice) {
