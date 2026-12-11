@@ -279,3 +279,24 @@ test('rechecks malformed structured criteria instead of matching JSON serializat
   assert.deepEqual(nonFiniteChanged.criteriaStatus, ['needs-check']);
   assert.deepEqual(cyclic.criteriaStatus, ['needs-check']);
 });
+
+test('does not read accessor-backed criteria while building a fingerprint', () => {
+  let getterCalls = 0;
+  const accessorCriterion = {};
+  Object.defineProperty(accessorCriterion, 'label', {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return '연령 기준';
+    }
+  });
+
+  const result = reconcileOpportunityChecklist({
+    previousNotice: { criteria: ['연령 기준'], criterionTypes: ['required'] },
+    previousUserState: { criteriaStatus: ['met'] },
+    nextNotice: { criteria: [accessorCriterion], criterionTypes: ['required'] }
+  });
+
+  assert.deepEqual(result.criteriaStatus, ['needs-check']);
+  assert.equal(getterCalls, 0);
+});
